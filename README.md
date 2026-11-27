@@ -1,11 +1,13 @@
-# 铁锈工坊 · 手机版（ohmytxphone）
+# 铁锈工坊 · 手机版（rust-assistant-phone）
 
-Rusted Warfare 模组随身编辑器（本地轻量版）。
+Rusted Warfare 模组随身编辑器（本地轻量版）。工程内的包名沿用 `ohmytxphone`
+（`package.json` / Cargo / 应用标识 `com.rustassistant.phone`）。
 
 技术栈：**Tauri Mobile**（Rust 系统层 + 系统 WebView + React 19 + TypeScript + CodeMirror 6）。
 纯本地运行，零服务器依赖；AI 对话 BYOK（用户自配 DeepSeek API Key，仅存本机）。
 
-本仓库是手机端的独立工程：桌面版（`ohmytx`）不再包含手机端源码，
+本仓库是手机端的独立工程：桌面版不再包含手机端源码（桌面仓库：
+<https://github.com/deepsleepcat/rust-assistant-desktop>），
 两边的共享资产（代码表 / 词典 / 官方单位 / 模板）以本仓库 `public/data/` 为准。
 
 ## 功能
