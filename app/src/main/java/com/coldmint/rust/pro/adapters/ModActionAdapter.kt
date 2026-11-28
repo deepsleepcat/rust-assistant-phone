@@ -133,6 +133,11 @@ class ModActionAdapter(
                     intent.putExtra("modPath", mModpath)
                     mContext.startActivity(intent)
                 }
+                mContext.getString(R.string.relation_graph) -> {
+                    val intent = Intent(mContext, RelationGraphActivity::class.java)
+                    intent.putExtra("modPath", mModpath)
+                    mContext.startActivity(intent)
+                }
                 else -> {
                     if (modConfigurationData != null) {
                         val title = modConfigurationData!!.updateTitle

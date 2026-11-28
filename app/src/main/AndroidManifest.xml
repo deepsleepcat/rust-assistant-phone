@@ -266,6 +266,9 @@
         <activity
             android:name=".OptimizeActivity"/>
         <activity
+            android:name=".RelationGraphActivity"
+            android:label="@string/relation_graph"/>
+        <activity
             android:name=".FileManagerActivity"/>
         <activity
             android:name=".CreateUnitActivity"/>

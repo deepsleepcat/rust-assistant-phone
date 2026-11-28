@@ -261,6 +261,7 @@ class ModFragment : BaseFragment<FragmentModBinding>() {
                 works.add(getString(R.string.global_operations))
                 works.add(getString(R.string.manages_files))
                 works.add(getString(R.string.optimization))
+                works.add(getString(R.string.relation_graph))
                 works.add(getString(R.string.packmod))
             }
             works.add(getString(R.string.release))
