@@ -47,6 +47,7 @@ import com.coldmint.rust.pro.interfaces.BookmarkListener
 import com.coldmint.rust.pro.tool.AppSettings
 import com.coldmint.rust.pro.tool.CompletionItemConverter
 import com.coldmint.rust.pro.tool.GlobalMethod
+import com.coldmint.rust.pro.tool.SemanticCheckBridge
 import com.coldmint.rust.pro.ui.StableLinearLayoutManager
 import com.coldmint.rust.pro.viewmodel.EditStartViewModel
 import com.coldmint.rust.pro.viewmodel.EditViewModel
@@ -1372,6 +1373,40 @@ class EditActivity : BaseActivity<ActivityEditBinding>() {
                 viewBinding.replaceEditText.setText("")
                 viewBinding.replaceLayout.isVisible = false
                 viewBinding.findEditText.setText("")
+            }
+
+            R.id.semantic_check -> {
+                //语义检查（移植自手机工程）：对当前编辑器内容运行全部启用的规则，
+                //结果列表点击跳转到对应行。Room 查询与规则执行在后台线程完成。
+                val content = viewBinding.codeEditor.text.toString()
+                val filePath = viewModel.getNowOpenFilePath()
+                viewModel.executorService.submit {
+                    val issues = try {
+                        SemanticCheckBridge.runChecks(this, content, filePath)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                        emptyList()
+                    }
+                    runOnUiThread {
+                        if (issues.isEmpty()) {
+                            MaterialAlertDialogBuilder(this)
+                                .setTitle(R.string.semantic_check)
+                                .setMessage(R.string.semantic_check_no_issue)
+                                .setPositiveButton(R.string.dialog_ok, null)
+                                .show()
+                        } else {
+                            val items = issues.map { SemanticCheckBridge.formatIssue(it) }.toTypedArray()
+                            MaterialAlertDialogBuilder(this)
+                                .setTitle(getString(R.string.semantic_check_tip, issues.size))
+                                .setItems(items) { _, which ->
+                                    val target = issues[which]
+                                    viewBinding.codeEditor.jumpToLine(target.line - 1)
+                                }
+                                .setNegativeButton(R.string.dialog_ok, null)
+                                .show()
+                        }
+                    }
+                }
             }
         }
         return super.onOptionsItemSelected(item)

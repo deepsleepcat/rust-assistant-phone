@@ -48,6 +48,10 @@
         android:title="@string/search" />
 
     <item
+        android:id="@+id/semantic_check"
+        android:title="@string/semantic_check" />
+
+    <item
         android:id="@+id/convertToTemplate"
         android:title="@string/convert_template" />
 
