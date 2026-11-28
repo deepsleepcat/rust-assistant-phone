@@ -1,43 +1,41 @@
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
+# 构建产物
+.gradle/
+build/
+app/build/
+release/
 
-node_modules
-dist
-dist-ssr
-*.local
+# Gradle wrapper 的 jar 必须入库（上游仓库曾被 *.jar 规则误伤导致克隆无法构建）
+!gradle/wrapper/gradle-wrapper.jar
 
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
-.DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
+# 本地配置（SDK 路径等）
+local.properties
 
-# Local tooling, credentials and Android build artifacts
-.zcode/
-.mimosa/
-.env
-.env.*
+# Android 签名密钥
+/app/keystore/
 *.keystore
 *.jks
-*.pem
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# 编译中间物
+*.class
+*.dex
+*.log
+TEST*.xml
+captures/
+.kotlin/
+
+# 打包产物
 *.apk
 *.aab
-src-tauri/gen/android/app/src/main/jniLibs/
 
-# Rust / Tauri build output（手机端本地构建产物，远端规则未覆盖的部分）
-src-tauri/target
-src-tauri/gen/android/app/build/
-src-tauri/gen/android/build/
-src-tauri/gen/android/.gradle/
-src-tauri/gen/android/local.properties
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# Python（scripts 工具）
+__pycache__/
+*.py[cod]

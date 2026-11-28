@@ -1,0 +1,105 @@
+<resources>
+    <!-- 语言条目 -->
+    <string-array name="language_entries">
+        <item>简体中文</item>
+        <!--        <item>繁體中文</item>-->
+        <item>English</item>
+        <item>日本語</item>
+        <item>Россия</item>
+    </string-array>
+
+    <string-array name="language_values">
+        <item>zh</item>
+        <!--        <item>zh_TW</item>-->
+        <item>en</item>
+        <item>ja</item>
+        <item>ru</item>
+    </string-array>
+
+    <string-array name="file_sort_entries">
+        <item>@string/file_list_action_sort_by_name</item>
+        <item>@string/file_list_action_sort_by_type</item>
+        <item>@string/file_list_action_sort_by_size</item>
+        <item>@string/file_list_action_sort_by_last_modified</item>
+    </string-array>
+
+    <string-array name="report_entries">
+        <item>@string/picture_of_infringement</item>
+        <item>@string/erotic_elements</item>
+        <item>@string/bloody_elements</item>
+        <item>@string/unauthorized_handling</item>
+        <item>@string/describe_the_indecent</item>
+        <item>@string/others</item>
+    </string-array>
+    <string-array name="file_sort_values">
+        <item>@string/setting_file_list_action_sort_by_name</item>
+        <item>@string/setting_file_list_action_sort_by_type</item>
+        <item>@string/setting_file_list_action_sort_by_size</item>
+        <item>@string/setting_file_list_action_sort_by_last_modified</item>
+    </string-array>
+
+    <string-array name="update_type_entries">
+        <item>@string/web_link</item>
+        <item>@string/qq_group</item>
+    </string-array>
+
+    <string-array name="operation_list">
+        <item>@string/replace_text</item>
+        <item>@string/text_head_additional</item>
+        <item>@string/text_tail_additional</item>
+    </string-array>
+
+    <string-array name="pay_type_entries">
+        <item>@string/wechat_pay</item>
+        <item>@string/alipay</item>
+        <item>@string/qq_pay</item>
+<!--        <item>@string/paypal</item>-->
+    </string-array>
+
+    <string-array name="gender_entries">
+        <item>@string/boy</item>
+        <item>@string/girl</item>
+    </string-array>
+
+    <string-array name="scope_entries">
+        <item>@string/scope_global</item>
+        <item>@string/scope_filePath</item>
+        <item>@string/scope_thisfile</item>
+    </string-array>
+
+    <string-array name="screenshot_addType">
+        <item>@string/select_image</item>
+        <item>@string/from_url</item>
+    </string-array>
+
+    <string-array name="dateset_read_entries">
+        <item>@string/read_mode_additional</item>
+        <item>@string/read_mode_update</item>
+        <item>@string/read_mode_append_or_update</item>
+        <item>@string/read_mode_delete</item>
+        <item>@string/read_mode_copy</item>
+    </string-array>
+
+
+    <string-array name="game_versions">
+        <item>1.15</item>
+        <item>1.15p11</item>
+        <item>1.15p9</item>
+    </string-array>
+
+
+    <string-array name="dateset_read_tips">
+        <item>@string/read_mode_additional_tip</item>
+        <item>@string/read_mode_update_tip</item>
+        <item>@string/read_mode_append_or_update_tip</item>
+        <item>@string/read_mode_delete_tip</item>
+        <item>@string/read_mode_copy_tip</item>
+    </string-array>
+
+    <string-array name="open_state">
+        <item>@string/open_public</item>
+        <item>@string/open_private</item>
+
+    </string-array>
+
+</resources>
