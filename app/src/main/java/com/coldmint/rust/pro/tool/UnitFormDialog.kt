@@ -47,7 +47,8 @@ object UnitFormDialog {
 
     private fun loadDicts(context: Context): Dicts {
         val dicts = Dicts()
-        val all = CodeDataBase.getInstance(context).getCodeDao().getAll()
+        val db = CodeDataBase.getInstance(context)
+        val all = db.getCodeDao().getAll()
         for (info in all) {
             if (info.translate.isNullOrEmpty()) continue
             if (!dicts.codeToTranslate.containsKey(info.code)) {
@@ -55,6 +56,17 @@ object UnitFormDialog {
             }
             if (!dicts.translateToCode.containsKey(info.translate)) {
                 dicts.translateToCode[info.translate] = info.code
+            }
+        }
+        //节名表并入 zhToEn：中文显示模式下编辑器里节名也是中文（[核心]），
+        //parseUnitForm 的节名回译依赖它，否则整节匹配不上、表单全显示缺失
+        for (s in db.getSectionDao().getAll()) {
+            if (s.translate.isNullOrEmpty()) continue
+            if (!dicts.translateToCode.containsKey(s.translate)) {
+                dicts.translateToCode[s.translate] = s.code
+            }
+            if (!dicts.codeToTranslate.containsKey(s.code)) {
+                dicts.codeToTranslate[s.code] = s.translate
             }
         }
         return dicts
@@ -70,6 +82,13 @@ object UnitFormDialog {
         activity.viewModel.executorService.submit {
             val dicts = loadDicts(activity)
             val state = fillDefaults(parseUnitForm(content, ParseUnitFormOptions(dicts::zhToEn)))
+            //诊断：定位表单字段缺失问题（词典规模 / 编辑器内容形态 / 解析结果）
+            com.coldmint.rust.core.debug.LogCat.d(
+                "单位表单",
+                "词典规模=" + dicts.translateToCode.size +
+                    " 内容首行=" + content.lineSequence().firstOrNull() +
+                    " 解析节数=" + state.size
+            )
             activity.runOnUiThread { showForm(activity, editor, content, state, dicts) }
         }
     }

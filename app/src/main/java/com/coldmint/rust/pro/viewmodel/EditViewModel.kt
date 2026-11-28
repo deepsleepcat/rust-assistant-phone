@@ -145,6 +145,26 @@ class EditViewModel(application: Application) : BaseAndroidViewModel(application
         openedSourceFile: OpenedSourceFile,
         func: (String) -> Unit,
     ) {
+        //外部修改检测（手机工程移植）：保存前比对磁盘基线，冲突时交由界面层决定。
+        //compilerFile 是全部菜单保存动作的漏斗，检测放在这里保证各入口全覆盖。
+        if (openedSourceFile.isExternallyModified()) {
+            val conflictFun = externalConflictFun
+            if (conflictFun != null) {
+                conflictFun.invoke(openedSourceFile, {
+                    reloadOpenedFile(openedSourceFile)
+                }, {
+                    doTranslateAndCall(openedSourceFile, func)
+                })
+                return
+            }
+        }
+        doTranslateAndCall(openedSourceFile, func)
+    }
+
+    /**
+     * 词典回译编辑器内容并回调（compilerFile 的实际动作；func 决定写盘方式）
+     */
+    private fun doTranslateAndCall(openedSourceFile: OpenedSourceFile, func: (String) -> Unit) {
         codeTranslate.setTranslate(false)
         codeTranslate.start(openedSourceFile.getEditText()) { success, data ->
             if (success) {
@@ -182,6 +202,7 @@ class EditViewModel(application: Application) : BaseAndroidViewModel(application
             openedSourceFileListLiveData.value.forEach {
                 if (it.file.absolutePath == getNowOpenFilePath()) {
                     val code = FileOperator.readFile(File(getNowOpenFilePath())) ?: return@submit
+                    it.recordRawDisk(code)
                     it.setTranslation(code)
                     codeTranslate.setTranslate(true)
                     codeTranslate.start(code) { success, data ->
@@ -212,6 +233,7 @@ class EditViewModel(application: Application) : BaseAndroidViewModel(application
                 if (success) {
                     CompletionItemConverter.setSourceFilePath(path)
                     val openedSourceFile = OpenedSourceFile(path)
+                    openedSourceFile.recordRawDisk(code)
                     openedSourceFile.setTranslation(data)
                     val index = openedSourceFileListLiveData.add(openedSourceFile)
                     if (index == -1) {
@@ -326,19 +348,44 @@ class EditViewModel(application: Application) : BaseAndroidViewModel(application
     }
 
     /**
-     * 保存单个文件
+     * 外部冲突回调（保存前检测到磁盘被外部修改时触发；由界面层设置，
+     * 弹「重新载入/仍然覆盖」对话框。onReload = 丢弃本地修改从磁盘重载；
+     * onOverwrite = 继续保存覆盖磁盘）。
+     */
+    var externalConflictFun: ((openedSourceFile: OpenedSourceFile, onReload: () -> Unit, onOverwrite: () -> Unit) -> Unit)? = null
+
+    /**
+     * 保存单个文件（保存前先检测外部修改，冲突时交由界面层决定）
      * @param openedSourceFile OpenedSourceFile
      */
     fun saveOneFile(openedSourceFile: OpenedSourceFile) {
-        codeTranslate.setTranslate(false)
-        codeTranslate.start(openedSourceFile.getEditText()) { success, code ->
-            if (success) {
-                openedSourceFile.save(code)
-            } else {
-                memberErrorInfoFun?.invoke(code)
+        compilerFile(openedSourceFile) { code ->
+            openedSourceFile.save(code)
+        }
+    }
+
+    /**
+     * 丢弃本地修改并从磁盘重载（外部冲突选「重新载入」）
+     */
+    fun reloadOpenedFile(openedSourceFile: OpenedSourceFile) {
+        executorService.submit {
+            val code = FileOperator.readFile(openedSourceFile.file) ?: return@submit
+            openedSourceFile.discardTemp()
+            openedSourceFile.recordRawDisk(code)
+            codeTranslate.setTranslate(true)
+            codeTranslate.start(code) { success, data ->
+                if (success) {
+                    openedSourceFile.setTranslation(data)
+                    if (openedSourceFile.file.absolutePath == getNowOpenFilePath()) {
+                        codeLiveData.postValue(data)
+                    }
+                } else {
+                    memberErrorInfoFun?.invoke(data)
+                }
             }
         }
     }
+
 
     /**
      * 保存所有文件方法，内部会自动检查是否需要保存
@@ -349,31 +396,33 @@ class EditViewModel(application: Application) : BaseAndroidViewModel(application
     fun saveAllFile(selectedIndex: Int, text: String, funSaveOK: () -> Unit) {
         //是否需要保存
         var needSave = false
+        //首个外部冲突文件（冲突时逐个弹窗处理，非冲突文件正常保存）
+        var conflictFile: OpenedSourceFile? = null
         openedSourceFileListLiveData.value.forEachIndexed { index, openedSourceFile ->
-            if (index == selectedIndex) {
-                if (openedSourceFile.isChanged(text)) {
-                    needSave = true
-                    codeTranslate.setTranslate(false)
-                    codeTranslate.start(openedSourceFile.getEditText()) { success, code ->
-                        if (success) {
-                            openedSourceFile.save(code)
-                        } else {
-                            memberErrorInfoFun?.invoke(code)
-                        }
-                    }
-                }
-            } else {
-                if (openedSourceFile.isNeedSave()) {
-                    needSave = true
-                    codeTranslate.setTranslate(false)
-                    codeTranslate.start(openedSourceFile.getEditText()) { success, code ->
-                        if (success) {
-                            openedSourceFile.save(code)
-                        } else {
-                            memberErrorInfoFun?.invoke(code)
-                        }
-                    }
-                }
+            val needSaveThis =
+                (index == selectedIndex && openedSourceFile.isChanged(text)) ||
+                    (index != selectedIndex && openedSourceFile.isNeedSave())
+            if (!needSaveThis) return@forEachIndexed
+            needSave = true
+            if (conflictFile == null && openedSourceFile.isExternallyModified()) {
+                conflictFile = openedSourceFile
+                return@forEachIndexed
+            }
+            doTranslateAndCall(openedSourceFile) { openedSourceFile.save(it) }
+        }
+        //存在外部冲突：弹窗决定重新载入或覆盖，处理完再跑一遍剩余文件的保存
+        val conflicted = conflictFile
+        if (conflicted != null) {
+            val conflictFun = externalConflictFun
+            if (conflictFun != null) {
+                conflictFun.invoke(conflicted, {
+                    reloadOpenedFile(conflicted)
+                    saveAllFile(selectedIndex, text, funSaveOK)
+                }, {
+                    doTranslateAndCall(conflicted) { conflicted.save(it) }
+                    saveAllFile(selectedIndex, text, funSaveOK)
+                })
+                return
             }
         }
         //当真正保存了调用

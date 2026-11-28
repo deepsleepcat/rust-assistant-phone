@@ -108,7 +108,7 @@ val UNIT_FORM_GROUPS: List<UnitFieldGroup> = listOf(
             UnitFieldDef("shadowOffsetY", "阴影偏移 Y", UnitFieldType.NUMBER, defaultValue = "0",
                 description = "阴影垂直偏移（像素）"),
             UnitFieldDef(
-                "drawLayer", "绘制层", UnitFieldType.ENUM,
+                "drawLayer", "绘制层", UnitFieldType.ENUM, defaultValue = "ground",
                 options = linkedMapOf(
                     "ground" to "地面", "ground2" to "地面 2", "air" to "空中", "underwater" to "水下",
                     "bottom" to "底层", "top" to "顶层", "experimentals" to "实验层", "wreaks" to "残骸层"

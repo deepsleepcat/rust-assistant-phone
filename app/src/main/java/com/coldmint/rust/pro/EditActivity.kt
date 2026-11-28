@@ -45,6 +45,7 @@ import com.coldmint.rust.pro.edit.RustCompletionAdapter
 import com.coldmint.rust.pro.edit.RustLanguage
 import com.coldmint.rust.pro.interfaces.BookmarkListener
 import com.coldmint.rust.pro.tool.AppSettings
+import com.coldmint.rust.pro.tool.BilingualPanelDialog
 import com.coldmint.rust.pro.tool.CompletionItemConverter
 import com.coldmint.rust.pro.tool.GlobalMethod
 import com.coldmint.rust.pro.tool.SemanticCheckBridge
@@ -102,6 +103,16 @@ class EditActivity : BaseActivity<ActivityEditBinding>() {
      * 加载主要的观察者
      */
     private fun loadMainObserve() {
+        //外部修改冲突（手机工程移植）：保存前发现磁盘被其它应用修改时，让用户决定
+        viewModel.externalConflictFun = { openedSourceFile, onReload, onOverwrite ->
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.external_conflict_title)
+                .setMessage(getString(R.string.external_conflict_msg, openedSourceFile.file.name))
+                .setPositiveButton(R.string.external_overwrite) { _, _ -> onOverwrite() }
+                .setNegativeButton(R.string.external_reload) { _, _ -> onReload() }
+                .setCancelable(false)
+                .show()
+        }
         viewModel.memberErrorInfoFun = {
             val info = ErrorInfo()
             val saveData = String.format(getString(R.string.compile_error_message), it)
@@ -1414,6 +1425,11 @@ class EditActivity : BaseActivity<ActivityEditBinding>() {
             R.id.unit_form -> {
                 //单位表单（移植自手机工程）：可视化编辑常用字段，双向同步回 ini
                 UnitFormDialog.show(this, viewBinding.codeEditor)
+            }
+
+            R.id.bilingual_outline -> {
+                //中文对照（移植自手机工程「显示层」）：英文原文与中文译名对照，点击跳行
+                BilingualPanelDialog.show(this, viewBinding.codeEditor)
             }
         }
         return super.onOptionsItemSelected(item)

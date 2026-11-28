@@ -52,6 +52,9 @@ import java.util.zip.ZipEntry
  */
 class StartViewModel(application: Application) : BaseAndroidViewModel(application) {
 
+    //数据集兜底加载等后台 Room 操作
+    private val executorService = Executors.newSingleThreadExecutor()
+
     /**
      * 签名错误的LiveData
      */
@@ -276,8 +279,11 @@ class StartViewModel(application: Application) : BaseAndroidViewModel(applicatio
      * 解压数据集
      * @param resFileName String
      * @param useDataSet Boolean
+     * @param forceLoad Boolean 数据集目录是新建时必须加载词典库（手机工程修复：
+     * 原逻辑以「DatabasePath 键是否首次设置」做门控，键残留而 Room 库为空时
+     * 永远不会加载，导致词典/对照面板/语义检查全部查不到数据）
      */
-    private fun unzipDataSet(resFileName: String, useDataSet: Boolean = false) {
+    private fun unzipDataSet(resFileName: String, useDataSet: Boolean = false, forceLoad: Boolean = false) {
         val cacheFile = File(context.cacheDir.toString() + "/system/" + resFileName)
         val prefixName = FileOperator.getPrefixName(resFileName)
         val cacheFolder =
@@ -308,7 +314,7 @@ class StartViewModel(application: Application) : BaseAndroidViewModel(applicatio
                                 AppSettings.Setting.DatabasePath,
                                 databaseFolder.absolutePath
                             )
-                            if (init) {
+                            if (init || forceLoad) {
                                 DebugHelper.printLog("加载数据集", "已初始化加载" + databaseFolder)
                                 var codeDataBase = CodeDataBase.getInstance(context)
                                 codeDataBase.loadDataSet(
@@ -327,6 +333,7 @@ class StartViewModel(application: Application) : BaseAndroidViewModel(applicatio
         }
 
         if (databaseFolder.exists()) {
+            DebugHelper.printLog("加载数据集", "目录已存在，进入更新检查分支:" + databaseFolder)
             updateDataSet.invoke(cacheFolder)
             val oldDataSet = DataSet(databaseFolder)
             val newDataSet = DataSet(cacheFolder)
@@ -334,7 +341,34 @@ class StartViewModel(application: Application) : BaseAndroidViewModel(applicatio
             if (update) {
                 dataSetMsgLiveData.value = context.getString(R.string.dataset_update_ok)
             }
+            //兜底（手机工程修复）：Room 词典表为空（数据集路径曾经损坏导致灌库失败等）
+            //时重新灌库，否则词典/对照面板/语义检查全部查不到数据。
+            //Room 查询必须离开主线程
+            if (useDataSet) {
+                executorService.submit {
+                    DebugHelper.printLog("加载数据集", "兜底检查开始")
+                    try {
+                        val tableEmpty =
+                            CodeDataBase.getInstance(context).getCodeDao().getAll().isEmpty()
+                        DebugHelper.printLog("加载数据集", "词典表为空:$tableEmpty")
+                        if (tableEmpty) {
+                            DebugHelper.printLog(
+                                "加载数据集",
+                                "检测到词典表为空，重新加载" + databaseFolder
+                            )
+                            CodeDataBase.getInstance(context).loadDataSet(
+                                DataSet(databaseFolder),
+                                CodeDataBase.ReadMode.Copy
+                            )
+                        }
+                    } catch (e: Exception) {
+                        DebugHelper.printLog("加载数据集", "词典表检查失败:" + e.message)
+                    }
+                }
+            }
         } else {
+            //数据集目录是新建的：无论 DatabasePath 键状态如何都必须加载词典库
+            DebugHelper.printLog("加载数据集", "目录不存在，解压新数据集并强制加载")
             updateDataSet.invoke(databaseFolder)
         }
     }
@@ -346,7 +380,7 @@ class StartViewModel(application: Application) : BaseAndroidViewModel(applicatio
         try {
 //            val language = Locale.getDefault().language
 //            DebugHelper.printLog("初始化资源", "语言" + language)
-            unzipDataSet("dataBase_phone_v1.0.rdb", true)
+            initDataSetSync()
 
             val defaultValues = File(context.filesDir.absolutePath + "/values.json")
             if (!defaultValues.exists()) {
@@ -360,6 +394,83 @@ class StartViewModel(application: Application) : BaseAndroidViewModel(applicatio
             e.printStackTrace()
         }
         importingTemplatePackage("baseTemplate_phone_v1.0.rp")
+    }
+
+    /**
+     * 同步初始化词典数据集（手机工程重写，替代 unzipDataSet 的异步流程）：
+     * 原「异步解压 + DatabasePath 键门控 + cacheFolder 版本对比」存在多处竞态
+     * （缓存未解压完即对比、键残留而库空时永不加载），导致词典为空且无任何报错。
+     * 新流程全部同步执行：
+     * 1. 解压 assets 数据集到缓存（同步）；
+     * 2. 缓存清单版本 > 已安装版本 → 拷贝覆盖数据集目录；
+     * 3. Room 词典表为空（首装/异常/路径损坏）→ loadDataSet(Copy) 灌库。
+     */
+    private fun initDataSetSync() {
+        executorService.submit {
+            try {
+                val resFileName = "dataBase_phone_v1.0.rdb"
+                val prefixName = FileOperator.getPrefixName(resFileName)
+                val cacheFile = File(context.cacheDir.toString() + "/system/" + resFileName)
+                val cacheFolder = File(context.cacheDir.toString() + "/system/" + prefixName)
+                FileOperator.outputResourceFile(context, resFileName, cacheFile)
+                //同步解压到缓存（删旧避免残留）
+                FileOperator.delete_files(cacheFolder)
+                java.util.zip.ZipFile(cacheFile).use { zip ->
+                    val entries = zip.entries()
+                    while (entries.hasMoreElements()) {
+                        val entry = entries.nextElement()
+                        val target = File(cacheFolder, entry.name)
+                        if (entry.isDirectory) {
+                            target.mkdirs()
+                            continue
+                        }
+                        target.parentFile?.mkdirs()
+                        zip.getInputStream(entry).use { input ->
+                            target.outputStream().use { output -> input.copyTo(output) }
+                        }
+                    }
+                }
+                val newManifest = DataSet(cacheFolder).getDataBaseManifest()
+                val newVersion = newManifest?.versionNumber ?: 0
+
+                val databaseFolder = File(
+                    AppSettings.getValue(
+                        AppSettings.Setting.DatabaseDirectory,
+                        context.filesDir.absolutePath + "/databases/"
+                    ) + prefixName
+                )
+                val oldManifest = DataSet(databaseFolder).getDataBaseManifest()
+                val oldVersion = oldManifest?.versionNumber ?: 0
+
+                val needCopy = !databaseFolder.exists() || newVersion > oldVersion
+                if (needCopy) {
+                    DebugHelper.printLog(
+                        "加载数据集",
+                        "同步更新数据集（新版本:$newVersion 旧版本:$oldVersion）→ " + databaseFolder
+                    )
+                    FileOperator.delete_files(databaseFolder)
+                    databaseFolder.mkdirs()
+                    FileOperator.copyFiles(cacheFolder, databaseFolder)
+                }
+
+                val tableEmpty =
+                    CodeDataBase.getInstance(context).getCodeDao().getAll().isEmpty()
+                if (tableEmpty) {
+                    DebugHelper.printLog(
+                        "加载数据集",
+                        "词典表为空，灌库:" + databaseFolder
+                    )
+                    CodeDataBase.getInstance(context).loadDataSet(
+                        DataSet(databaseFolder),
+                        CodeDataBase.ReadMode.Copy
+                    )
+                } else {
+                    DebugHelper.printLog("加载数据集", "词典已就绪，跳过灌库。")
+                }
+            } catch (e: Exception) {
+                DebugHelper.printLog("加载数据集", "同步初始化失败:" + e.message)
+            }
+        }
     }
 
 

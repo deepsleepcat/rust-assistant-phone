@@ -27,6 +27,12 @@ TABLES = {
     "value_type": "value_type.json",
 }
 
+# manifest.tables 的值必须带前导 "/"（上游 DataSet.getAbsolutePath 是直接拼接
+# folder + path，不带分隔符；上游 rdb 清单即 "/tables/code.json" 形式）
+TABLE_FILES = {
+    "tables/" + filename: filename for filename in TABLES.values()
+}
+
 # 随包携带、但不在词典表清单里的附加数据（双语显示/语义检查/AI 用）
 EXTRA = [
     "dialect.json",
@@ -42,21 +48,63 @@ MANIFEST = {
     "id": "ohmytx_dataset",
     "name": "铁锈工坊内置词典",
     "tables": {k: v for k, v in TABLES.items()},
-    "updateLog": ["2026-11-28 基于手机工程 data-assets 重建数据集"],
-    "versionName": "1.0.0",
-    "versionNumber": 1,
+    "updateLog": [
+        "1.0.2 规范化表字段（缺失字段补 Room 实体默认值，修复 NOT NULL 约束灌库失败）",
+        "1.0.1 修复 manifest 表路径（须带 / 前缀，上游 DataSet 直接拼接）",
+        "1.0.0 基于手机工程 data-assets 重建数据集",
+    ],
+    "versionName": "1.0.2",
+    "versionNumber": 3,
     "minAppVersion": 1,
 }
+
+# 各表字段的缺省值（对齐 assistantCoreLibrary Room 实体默认值；
+# JSON 缺字段时 Gson 会塞 null，Room 的 NOT NULL 约束会拒绝整批插入）
+TABLE_DEFAULTS = {
+    "code.json": {
+        "translate": "", "description": "", "type": "", "section": "",
+        "demo": " ", "addVersion": 1, "removeVersion": -1,
+    },
+    "value_type.json": {
+        "rule": "", "external": "", "offset": "", "list": "",
+        "tag": "", "describe": "",
+    },
+    "section.json": {
+        "needName": False, "isVisible": True, "isAvailable": True,
+    },
+    "chain_inspection.json": {"list": ""},
+    "game_version.json": {},
+}
+
+
+def normalize_table(filename: str, raw: str) -> str:
+    """补全缺失字段（默认值见 TABLE_DEFAULTS），返回规范化后的 JSON 文本。"""
+    defaults = TABLE_DEFAULTS.get(filename)
+    if not defaults:
+        return raw
+    data = json.loads(raw)
+    changed = 0
+    for row in data.get("data", []):
+        for key, value in defaults.items():
+            if row.get(key) is None:
+                row[key] = value
+                changed += 1
+    if changed:
+        print(f"  {filename}: 补全 {changed} 处缺失字段")
+    return json.dumps(data, ensure_ascii=False)
 
 
 def main() -> None:
     ASSETS.mkdir(parents=True, exist_ok=True)
     target = ASSETS / "dataBase_phone_v1.0.rdb"
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zf:
+        manifest = dict(MANIFEST)
+        # tables 值带前导 "/"（与上游格式一致，路径拼接直接连字符串）
+        manifest["tables"] = {key: "/tables/" + filename for key, filename in TABLES.items()}
         zf.writestr("DataBaseManifest.json",
-                    json.dumps(MANIFEST, ensure_ascii=False, indent=2))
-        for key, filename in TABLES.items():
-            zf.writestr(filename, (DATA / filename).read_text(encoding="utf-8"))
+                    json.dumps(manifest, ensure_ascii=False, indent=2))
+        for zip_name, filename in TABLE_FILES.items():
+            zf.writestr(zip_name, normalize_table(filename, (DATA / filename).read_text(encoding="utf-8")))
     print(f"已生成 {target.relative_to(REPO)} "
           f"({target.stat().st_size // 1024} KB, 含 {len(TABLES)} 张表)")
 

@@ -25,6 +25,12 @@
     <string name="relation_kind_audio">音效</string>
     <string name="relation_kind_unit">单位</string>
     <string name="relation_kind_turret">炮塔</string>
+    <string name="external_conflict_title">文件被外部修改</string>
+    <string name="external_conflict_msg">%1$s 在编辑期间被其它应用修改。\n「重新载入」丢弃当前未保存的修改，从磁盘重新加载；\n「仍然覆盖」用当前编辑内容覆盖磁盘。</string>
+    <string name="external_reload">重新载入</string>
+    <string name="external_overwrite">仍然覆盖</string>
+    <string name="bilingual_outline">中文对照</string>
+    <string name="bilingual_outline_empty">当前文件没有可对照的内容</string>
     <string name="dialog_title">权限申请</string>
     <string name="dialog_msg29">我们需要文件管理权限，用于读取模组列表，编辑源文件，导入导出模组。</string>
     <string name="dialog_confirm">授权</string>
