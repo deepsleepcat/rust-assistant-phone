@@ -359,7 +359,7 @@ class StartViewModel(application: Application) : BaseAndroidViewModel(applicatio
         } catch (e: Exception) {
             e.printStackTrace()
         }
-        importingTemplatePackage("baseTemplate_v2.0.rp")
+        importingTemplatePackage("baseTemplate_phone_v1.0.rp")
     }
 
 
