@@ -52,6 +52,10 @@
         android:title="@string/semantic_check" />
 
     <item
+        android:id="@+id/unit_form"
+        android:title="@string/unit_form" />
+
+    <item
         android:id="@+id/convertToTemplate"
         android:title="@string/convert_template" />
 

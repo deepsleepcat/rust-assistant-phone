@@ -48,6 +48,7 @@ import com.coldmint.rust.pro.tool.AppSettings
 import com.coldmint.rust.pro.tool.CompletionItemConverter
 import com.coldmint.rust.pro.tool.GlobalMethod
 import com.coldmint.rust.pro.tool.SemanticCheckBridge
+import com.coldmint.rust.pro.tool.UnitFormDialog
 import com.coldmint.rust.pro.ui.StableLinearLayoutManager
 import com.coldmint.rust.pro.viewmodel.EditStartViewModel
 import com.coldmint.rust.pro.viewmodel.EditViewModel
@@ -61,7 +62,8 @@ import java.io.File
 
 
 class EditActivity : BaseActivity<ActivityEditBinding>() {
-    private val viewModel by lazy {
+    //表单对话框等工具对象需要访问线程池与打开的文件路径，放开为模块内可见
+    val viewModel by lazy {
         ViewModelProvider(this)[EditViewModel::class.java]
     }
     private lateinit var turretCoordinateResults: ActivityResultLauncher<Intent>
@@ -1377,7 +1379,7 @@ class EditActivity : BaseActivity<ActivityEditBinding>() {
 
             R.id.semantic_check -> {
                 //语义检查（移植自手机工程）：对当前编辑器内容运行全部启用的规则，
-                //结果列表点击跳转到对应行。Room 查询与规则执行在后台线程完成。
+                //结果对话框点击跳转到对应行。Room 查询与规则执行在后台线程完成。
                 val content = viewBinding.codeEditor.text.toString()
                 val filePath = viewModel.getNowOpenFilePath()
                 viewModel.executorService.submit {
@@ -1407,6 +1409,11 @@ class EditActivity : BaseActivity<ActivityEditBinding>() {
                         }
                     }
                 }
+            }
+
+            R.id.unit_form -> {
+                //单位表单（移植自手机工程）：可视化编辑常用字段，双向同步回 ini
+                UnitFormDialog.show(this, viewBinding.codeEditor)
             }
         }
         return super.onOptionsItemSelected(item)

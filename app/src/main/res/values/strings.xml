@@ -3,6 +3,11 @@
     <string name="semantic_check">语义检查</string>
     <string name="semantic_check_no_issue">未发现问题</string>
     <string name="semantic_check_tip">语义检查：%1$d 条结果（点击跳转到行）</string>
+    <string name="unit_form">单位表单</string>
+    <string name="unit_form_apply">应用修改</string>
+    <string name="unit_form_not_unit">当前文件不是单位文件（缺少 [core] 节）</string>
+    <string name="unit_form_missing">（缺失）</string>
+    <string name="unit_form_applied">已应用 %1$d 处修改</string>
     <string name="dialog_title">权限申请</string>
     <string name="dialog_msg29">我们需要文件管理权限，用于读取模组列表，编辑源文件，导入导出模组。</string>
     <string name="dialog_confirm">授权</string>
