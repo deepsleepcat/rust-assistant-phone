@@ -17,6 +17,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: 安装 Android SDK
+        run: sdkmanager "platforms;android-32" "platforms;android-33" "build-tools;30.0.3"
+
       - name: 设置 Gradle 缓存
         uses: actions/cache@v4
         with:
