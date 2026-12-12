@@ -971,4 +971,18 @@
     <string name="code_demo">Sample code</string>
     <string name="clipboard_cue">Clipboard cue</string>
     <string name="clipboard_cue_tip">On Android 13 and above, a prompt pops up when the app copies content to the clipboard.</string>
+
+    <!-- Mod management page -->
+    <string name="workshop_mod_empty_title">No mods yet</string>
+    <string name="workshop_mod_empty_hint">Tap + at the bottom right to create or import a mod.</string>
+    <string name="workshop_mod_error_title">Can\'t read mods</string>
+    <string name="workshop_mod_error_missing_folder">The mod folder wasn\'t found. Tap + at the bottom right to create or import a mod, or check the storage location in settings.</string>
+    <string name="workshop_mod_error_not_folder">The mod path isn\'t a folder. Check the mod folder setting.</string>
+    <string name="workshop_mod_error_load">Something went wrong while reading mods. Try again later.</string>
+    <string name="workshop_mod_permission_title">Storage access needed</string>
+    <string name="workshop_mod_permission_hint">Allow storage access to read mods on this device.</string>
+    <string name="workshop_mod_grant_permission">Allow access</string>
+    <string name="workshop_mod_retry">Retry</string>
+    <string name="workshop_mod_updated_at">Updated %1$s</string>
+    <string name="workshop_mod_create_or_import">Create or import a mod</string>
 </resources>

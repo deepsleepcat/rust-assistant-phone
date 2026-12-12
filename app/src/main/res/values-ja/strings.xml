@@ -971,4 +971,18 @@
     <string name="code_demo">コード例です</string>
     <string name="clipboard_cue">クリップボードのヒントです</string>
     <string name="clipboard_cue_tip">android 13以降では、アプリがクリップボードにコンテンツをコピーすると表示されます。</string>
+
+    <!-- Mod management page -->
+    <string name="workshop_mod_empty_title">まだモジュールがありません</string>
+    <string name="workshop_mod_empty_hint">右下の「+」からモジュールを作成またはインポートできます。</string>
+    <string name="workshop_mod_error_title">モジュールを読み込めません</string>
+    <string name="workshop_mod_error_missing_folder">モジュールフォルダが見つかりません。右下の「+」から作成またはインポートするか、設定で保存場所を確認してください。</string>
+    <string name="workshop_mod_error_not_folder">モジュールのパスがフォルダではありません。モジュールフォルダの設定を確認してください。</string>
+    <string name="workshop_mod_error_load">モジュールの読み込み中にエラーが発生しました。しばらくしてからもう一度お試しください。</string>
+    <string name="workshop_mod_permission_title">ストレージへのアクセスが必要です</string>
+    <string name="workshop_mod_permission_hint">ストレージへのアクセスを許可すると、端末内のモジュールを読み込めます。</string>
+    <string name="workshop_mod_grant_permission">アクセスを許可</string>
+    <string name="workshop_mod_retry">再試行</string>
+    <string name="workshop_mod_updated_at">更新日時: %1$s</string>
+    <string name="workshop_mod_create_or_import">モジュールの作成またはインポート</string>
 </resources>

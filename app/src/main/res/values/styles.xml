@@ -44,4 +44,17 @@
 <!--    <style name="Widget.MaterialFiles.Material3.Toolbar" parent="Widget.Material3.Toolbar">-->
 <!--        <item name="contentInsetStartWithNavigation">@dimen/abc_action_bar_content_inset_with_nav</item>-->
 <!--    </style>-->
+
+    <!--
+        主界面底部导航：文字常显 + Material 3 胶囊选中态。
+        颜色全部引用主题语义色（colorSurface / colorOnSurfaceVariant 等），
+        以同时适配浅色、深色与系统动态取色，不写死具体色值。
+    -->
+    <style name="workshop_nav_bottom_bar" parent="Widget.Material3.BottomNavigationView">
+        <item name="android:background">?attr/colorSurface</item>
+        <item name="android:elevation">3dp</item>
+        <item name="labelVisibilityMode">labeled</item>
+        <item name="itemIconTint">@color/workshop_nav_item_icon_tint</item>
+        <item name="itemTextColor">@color/workshop_nav_item_text_color</item>
+    </style>
 </resources>

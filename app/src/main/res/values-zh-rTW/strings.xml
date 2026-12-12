@@ -136,4 +136,18 @@
     <string name="not_find_code_navigation">沒有可導航的代碼。</string>
     <string name="code_navigation">代碼導航</string>
     <string name="goto_line">跳轉到錯誤位置</string>
+
+    <!-- 模組管理頁 -->
+    <string name="workshop_mod_empty_title">還沒有模組</string>
+    <string name="workshop_mod_empty_hint">點右下角的「+」新建或匯入模組</string>
+    <string name="workshop_mod_error_title">無法讀取模組</string>
+    <string name="workshop_mod_error_missing_folder">沒有找到模組資料夾。可點右下角「+」新建或匯入模組，或在設定中檢查儲存位置。</string>
+    <string name="workshop_mod_error_not_folder">模組路徑不是資料夾，請檢查模組資料夾設定。</string>
+    <string name="workshop_mod_error_load">讀取模組時發生錯誤，請稍後再試。</string>
+    <string name="workshop_mod_permission_title">需要儲存權限</string>
+    <string name="workshop_mod_permission_hint">授予儲存權限後，才能讀取本機模組。</string>
+    <string name="workshop_mod_grant_permission">前往授權</string>
+    <string name="workshop_mod_retry">重試</string>
+    <string name="workshop_mod_updated_at">更新於 %1$s</string>
+    <string name="workshop_mod_create_or_import">新建或匯入模組</string>
 </resources>

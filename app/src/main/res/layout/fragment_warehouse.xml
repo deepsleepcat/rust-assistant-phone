@@ -26,6 +26,7 @@
         android:layout_margin="16dp"
         android:layout_marginEnd="24dp"
         android:layout_marginBottom="24dp"
+        android:contentDescription="@string/workshop_mod_create_or_import"
         android:fitsSystemWindows="true"
         android:src="@drawable/add" />
 

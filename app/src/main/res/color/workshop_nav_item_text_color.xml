@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    主界面底部导航文字色：选中时为表面上的正文色，未选中时为次要内容色，
+    保证浅色/深色下文字清晰可读。
+-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:color="?attr/colorOnSurface"
+        android:state_checked="true" />
+    <item android:color="?attr/colorOnSurfaceVariant" />
+</selector>

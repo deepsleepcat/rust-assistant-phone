@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- API 27+ 才支持深色导航栏图标；浅色主题沿用透明系统栏并显式声明图标明暗。 -->
+    <style name="Theme.rust.Concept" parent="Base.rust.Light.Concept">
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

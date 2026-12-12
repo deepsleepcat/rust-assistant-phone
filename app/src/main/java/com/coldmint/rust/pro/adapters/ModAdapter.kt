@@ -42,11 +42,10 @@ class ModAdapter(context: Context, dataList: MutableList<ModClass>) :
         if (data.modFile.isDirectory) {
             data.createNomeidaFile(context)
             val d = context.getString(R.string.not_find_describe)
-            var description = data.readValueFromInfo("description", d)
-            if (description.length > 15) {
-                description = description.substring(0, 15) + "..."
-            }
-            viewBinding.modIntroductionView.text = description
+            val description = data.readValueFromInfo("description", d)
+                .replace('\n', ' ')
+                .trim()
+            viewBinding.modIntroductionView.text = description.ifBlank { d }
             if (data.modIcon == null) {
                 val drawable = context.getDrawable(R.drawable.image)
                 viewBinding.modIcon.setImageDrawable(
@@ -69,7 +68,10 @@ class ModAdapter(context: Context, dataList: MutableList<ModClass>) :
             )
             viewBinding.modIntroductionView.text = context.getString(R.string.mod_package)
         }
-        viewBinding.modUpTime.text = data.lastModificationTime
+        viewBinding.modUpTime.text = context.getString(
+            R.string.workshop_mod_updated_at,
+            data.lastModificationTime
+        )
         viewBinding.modNameView.text = data.modName
     }
 

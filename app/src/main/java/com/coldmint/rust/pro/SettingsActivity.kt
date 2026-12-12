@@ -1,6 +1,7 @@
 package com.coldmint.rust.pro
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -193,30 +194,66 @@ class SettingsActivity : BaseActivity<ActivitySettingsBinding>() {
 
             val nightMode: MaterialSwitchPreference? =
                 manager.findPreference<MaterialSwitchPreference>(getString(R.string.setting_night_mode))
-            nightMode?.setOnPreferenceChangeListener { preference, newValue ->
-                val booleanValue = newValue as Boolean
-                if (booleanValue) {
-                    AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
-                } else {
-                    AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
+            val nightModeFollowSystem: MaterialSwitchPreference? =
+                manager.findPreference<MaterialSwitchPreference>(getString(R.string.setting_night_mode_follow_system))
+
+            //当前生效的深色状态；只有“跟随系统”已生效时才等于系统值，手动模式下不可当系统值使用
+            val currentNightMode =
+                (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+            nightMode?.setOnPreferenceChangeListener { _, newValue ->
+                //跟随系统时手动开关不可用，避免覆盖已保存的选择
+                if (nightModeFollowSystem?.isChecked == true) {
+                    return@setOnPreferenceChangeListener false
                 }
+                val booleanValue = newValue as Boolean
+                //记录最后一次手动选择；NightMode 继续作为实际生效值供编辑器配色使用
+                AppSettings.forceSetValue(AppSettings.Setting.NightModeManual, booleanValue)
+                AppSettings.forceSetValue(AppSettings.Setting.NightMode, booleanValue)
+                AppCompatDelegate.setDefaultNightMode(
+                    if (booleanValue) {
+                        AppCompatDelegate.MODE_NIGHT_YES
+                    } else {
+                        AppCompatDelegate.MODE_NIGHT_NO
+                    }
+                )
                 true
             }
 
-
-            val nightModeFollowSystem: MaterialSwitchPreference? =
-                manager.findPreference<MaterialSwitchPreference>(getString(R.string.setting_night_mode_follow_system))
-            nightModeFollowSystem?.setOnPreferenceChangeListener { preference, newValue ->
-                if (nightMode != null) {
-                    val useValue = newValue as Boolean
-                    nightMode.isEnabled = !useValue
-                    return@setOnPreferenceChangeListener true
+            nightModeFollowSystem?.setOnPreferenceChangeListener { _, newValue ->
+                val useValue = newValue as Boolean
+                nightMode?.isEnabled = !useValue
+                //先落盘跟随开关，避免 recreation 发生在偏好写入之前
+                AppSettings.forceSetValue(AppSettings.Setting.NightModeFollowSystem, useValue)
+                if (useValue) {
+                    //以系统为准；NightModeManual 保留最后一次手动选择，实际生效值在重建后由下方同步
+                    AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
                 } else {
-                    return@setOnPreferenceChangeListener false
+                    //关闭跟随时恢复最后一次手动选择；旧数据没有该键时退回当前生效值
+                    val manualNightMode = AppSettings.getValue(
+                        AppSettings.Setting.NightModeManual,
+                        nightMode?.isChecked ?: currentNightMode
+                    )
+                    nightMode?.isChecked = manualNightMode
+                    AppSettings.forceSetValue(AppSettings.Setting.NightMode, manualNightMode)
+                    AppCompatDelegate.setDefaultNightMode(
+                        if (manualNightMode) {
+                            AppCompatDelegate.MODE_NIGHT_YES
+                        } else {
+                            AppCompatDelegate.MODE_NIGHT_NO
+                        }
+                    )
                 }
+                true
             }
             if (nightMode != null && nightModeFollowSystem != null) {
-                nightMode.isEnabled = !nightModeFollowSystem.isChecked
+                val followSystem = nightModeFollowSystem.isChecked
+                nightMode.isEnabled = !followSystem
+                if (followSystem && nightMode.isChecked != currentNightMode) {
+                    //跟随已生效时 Activity 配置即系统状态；同步实际生效值（编辑器配色），不影响最后一次手动选择
+                    nightMode.isChecked = currentNightMode
+                    AppSettings.forceSetValue(AppSettings.Setting.NightMode, currentNightMode)
+                }
             }
             if (!GlobalMethod.isActive) {
                 val editGroup = manager.findPreference<PreferenceCategory>("editGroup")

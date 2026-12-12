@@ -572,7 +572,9 @@ class StartViewModel(application: Application) : BaseAndroidViewModel(applicatio
     private fun loadNightMode() {
         val followSystem = AppSettings.getValue(AppSettings.Setting.NightModeFollowSystem, true)
         if (followSystem) {
-            //如果跟随系统(更新本地设置与系统同步)
+            //清除进程内可能残留的手动模式，否则“跟随系统”要等下次启动才生效
+            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+            //切回跟随后再同步本地设置，NightMode 作为实际生效值供编辑器配色使用
             AppSettings.setValue(AppSettings.Setting.NightMode, isNightMode())
         } else {
             val night = AppSettings.getValue(AppSettings.Setting.NightMode, false)
@@ -586,6 +588,7 @@ class StartViewModel(application: Application) : BaseAndroidViewModel(applicatio
 
     /**
      * 是否为深色模式
+     * 读取 Application 配置；调用前已切回跟随系统时，此值即系统状态
      * @return Boolean
      */
     private fun isNightMode(): Boolean {

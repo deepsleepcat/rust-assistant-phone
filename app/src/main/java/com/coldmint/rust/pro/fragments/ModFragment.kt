@@ -1,16 +1,17 @@
 package com.coldmint.rust.pro.fragments
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.os.*
 import android.view.LayoutInflater
+import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
-import androidx.recyclerview.widget.DividerItemDecoration
-import androidx.recyclerview.widget.LinearLayoutManager
 import com.bumptech.glide.Glide
 import com.coldmint.rust.core.ModClass
 import com.coldmint.rust.core.dataBean.ModConfigurationData
-import com.coldmint.rust.core.tool.DebugHelper
 import com.coldmint.rust.core.tool.FileOperator
 import com.coldmint.rust.pro.R
 import com.coldmint.rust.pro.adapters.ModActionAdapter
@@ -23,8 +24,8 @@ import com.coldmint.rust.pro.tool.AppSettings
 import com.coldmint.rust.pro.tool.GlobalMethod
 import com.coldmint.rust.pro.ui.StableLinearLayoutManager
 import com.coldmint.rust.pro.viewmodel.ModViewModel
+import com.coldmint.rust.pro.viewmodel.ModViewModel.ModLoadResult
 import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.divider.MaterialDividerItemDecoration
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -38,6 +39,9 @@ class ModFragment : BaseFragment<FragmentModBinding>() {
         ModViewModel()
     }
     lateinit var modAdapter: ModAdapter
+    private val handler = Handler(Looper.getMainLooper())
+    private var loadJob: Job? = null
+    private var loadGeneration = 0
     val needRecycling by lazy {
         if (GlobalMethod.isActive) {
             AppSettings.getValue(
@@ -127,6 +131,7 @@ class ModFragment : BaseFragment<FragmentModBinding>() {
                         ).show()
                         if (index != null) {
                             modAdapter.removeItem(index)
+                            showEmptyStateIfNeeded()
                         }
                     }
                 } else {
@@ -161,6 +166,7 @@ class ModFragment : BaseFragment<FragmentModBinding>() {
                     ).show()
                     if (index != null) {
                         modAdapter.removeItem(index)
+                        showEmptyStateIfNeeded()
                     }
                 }
             }
@@ -171,59 +177,184 @@ class ModFragment : BaseFragment<FragmentModBinding>() {
      * 加载模组列表
      */
     fun loadModList() {
-        val scope = CoroutineScope(Job())
-        val handler = Handler(Looper.getMainLooper())
-        scope.launch {
-            val dataList = viewModel.loadMod()
-            handler.post {
-                viewBinding.progressBar.isVisible = true
-                viewBinding.modErrorIcon.isVisible = false
-                viewBinding.modError.isVisible = false
-                viewBinding.swipeRefreshLayout.isVisible = false
+        val generation = ++loadGeneration
+        val hasStorageAccess = hasStorageAccess()
+        val context = requireContext()
+        viewBinding.progressBar.isVisible = true
+        viewBinding.workshopModState.isVisible = false
+        viewBinding.swipeRefreshLayout.isVisible = false
+        loadJob?.cancel()
+        loadJob = CoroutineScope(Job()).launch {
+            val result = viewModel.loadMod(
+                hasStorageAccess,
+                appSpecificExternalPaths(context)
+            )
+            if (!isActive) {
+                return@launch
             }
-            if (dataList == null) {
-                handler.post {
-                    viewBinding.modError.setText(R.string.not_find_mod)
-                    viewBinding.modError.isVisible = true
-                    viewBinding.modErrorIcon.isVisible = true
-                    viewBinding.swipeRefreshLayout.isVisible = false
-                    viewBinding.progressBar.isVisible = false
+            handler.post {
+                if (!isAdded || generation != loadGeneration) {
+                    return@post
                 }
-            } else {
-                handler.post {
-                    viewBinding.swipeRefreshLayout.isVisible = true
-                    viewBinding.progressBar.isVisible = false
-                    viewBinding.modErrorIcon.isVisible = false
-                    viewBinding.modError.isVisible = false
-                    if (isAdded) {
-                        modAdapter = ModAdapter(requireContext(), dataList)
-                        FastScrollerBuilder(viewBinding.modList).useMd2Style()
-                            .setPopupTextProvider(modAdapter).build()
-                        modAdapter.setItemEvent { i, modListItemBinding, viewHolder, modClass ->
-
-                            modListItemBinding.root.setOnClickListener {
-                                onClickItemWork(modListItemBinding, modClass)
-                            }
-
-                            modListItemBinding.root.setOnLongClickListener {
-                                modAdapter.showDeleteItemDialog(
-                                    modClass.modName,
-                                    viewHolder.adapterPosition,
-                                    onClickPositiveButton = { d, b ->
-                                        delFile(handler, modClass, viewHolder.adapterPosition)
-                                        false
-                                    })
-                                false
-                            }
-                        }
-                        viewBinding.modList.adapter = modAdapter
-                    } else {
-                        DebugHelper.printLog("加载模组列表", "没有附加到活动", isError = true)
-                    }
-                }
+                renderLoadResult(result)
             }
         }
+    }
 
+    /**
+     * 当前是否具备读取共享存储的权限。
+     * Android 11 起“所有文件访问权限”才是完整访问，旧版本使用读取存储权限。
+     */
+    private fun hasStorageAccess(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Environment.isExternalStorageManager()
+        } else {
+            ContextCompat.checkSelfPermission(
+                requireContext(),
+                Manifest.permission.READ_EXTERNAL_STORAGE
+            ) == PackageManager.PERMISSION_GRANTED
+        }
+    }
+
+    /**
+     * 本应用专属的外部目录。读取这些目录不需要“所有文件访问权限”，
+     * 因此不能把它们当成共享目录来引导用户授权。
+     */
+    private fun appSpecificExternalPaths(context: Context): List<String> {
+        val externalFiles = context.getExternalFilesDirs(null)?.filterNotNull().orEmpty()
+        val externalCache = context.getExternalCacheDirs()?.filterNotNull().orEmpty()
+        return (externalFiles + externalCache).map { it.absolutePath }
+    }
+
+    /**
+     * 引导用户授予存储权限。授权返回后重新检查一次，避免停留在旧状态；
+     * 未授权时会保留“去授权”入口，不会自动再次弹窗，因此不会形成循环。
+     */
+    private fun requestStorageAccess() {
+        if (hasStorageAccess()) {
+            // 权限其实已经具备时不再重复申请，只刷新列表，避免无意义的授权循环。
+            loadModList()
+            return
+        }
+        GlobalMethod.requestStoragePermissions(requireActivity()) { _ ->
+            if (isAdded) {
+                loadModList()
+            }
+        }
+    }
+
+    /**
+     * 按加载结果渲染模组列表或对应的空状态/错误状态。
+     */
+    private fun renderLoadResult(result: ModLoadResult) {
+        when (result) {
+            is ModLoadResult.Loaded -> showModList(result.modList)
+            ModLoadResult.Empty -> showModState(
+                R.string.workshop_mod_empty_title,
+                R.string.workshop_mod_empty_hint
+            )
+
+            ModLoadResult.PermissionDenied -> showModState(
+                R.string.workshop_mod_permission_title,
+                R.string.workshop_mod_permission_hint,
+                R.string.workshop_mod_grant_permission,
+                action = { requestStorageAccess() }
+            )
+
+            ModLoadResult.FolderMissing -> showModState(
+                R.string.workshop_mod_error_title,
+                R.string.workshop_mod_error_missing_folder,
+                R.string.workshop_mod_retry,
+                action = { loadModList() }
+            )
+
+            ModLoadResult.NotDirectory -> showModState(
+                R.string.workshop_mod_error_title,
+                R.string.workshop_mod_error_not_folder,
+                R.string.workshop_mod_retry,
+                action = { loadModList() }
+            )
+
+            is ModLoadResult.Failure -> showModState(
+                R.string.workshop_mod_error_title,
+                R.string.workshop_mod_error_load,
+                R.string.workshop_mod_retry,
+                action = { loadModList() }
+            )
+        }
+    }
+
+    /**
+     * 显示状态提示。
+     * [actionTextRes] 为空时不显示按钮，例如真正的空列表只提示使用右下角的新建按钮。
+     */
+    private fun showModState(
+        titleRes: Int,
+        hintRes: Int,
+        actionTextRes: Int? = null,
+        action: (() -> Unit)? = null
+    ) {
+        viewBinding.progressBar.isVisible = false
+        viewBinding.swipeRefreshLayout.isVisible = false
+        viewBinding.modList.isVisible = false
+        viewBinding.workshopModState.isVisible = true
+        viewBinding.modError.setText(titleRes)
+        viewBinding.workshopModStateHint.setText(hintRes)
+        val onAction = action
+        val actionText = actionTextRes
+        if (actionText != null && onAction != null) {
+            viewBinding.workshopModStateAction.setText(actionText)
+            viewBinding.workshopModStateAction.setOnClickListener {
+                onAction.invoke()
+            }
+            viewBinding.workshopModStateAction.isVisible = true
+        } else {
+            viewBinding.workshopModStateAction.setOnClickListener(null)
+            viewBinding.workshopModStateAction.isVisible = false
+        }
+    }
+
+    /**
+     * 显示模组列表。
+     */
+    private fun showModList(dataList: ArrayList<ModClass>) {
+        viewBinding.progressBar.isVisible = false
+        viewBinding.workshopModState.isVisible = false
+        viewBinding.swipeRefreshLayout.isVisible = true
+        viewBinding.modList.isVisible = true
+        modAdapter = ModAdapter(requireContext(), dataList)
+        FastScrollerBuilder(viewBinding.modList).useMd2Style()
+            .setPopupTextProvider(modAdapter).build()
+        modAdapter.setItemEvent { i, modListItemBinding, viewHolder, modClass ->
+
+            modListItemBinding.root.setOnClickListener {
+                onClickItemWork(modListItemBinding, modClass)
+            }
+
+            modListItemBinding.root.setOnLongClickListener {
+                modAdapter.showDeleteItemDialog(
+                    modClass.modName,
+                    viewHolder.adapterPosition,
+                    onClickPositiveButton = { d, b ->
+                        delFile(handler, modClass, viewHolder.adapterPosition)
+                        false
+                    })
+                false
+            }
+        }
+        viewBinding.modList.adapter = modAdapter
+    }
+
+    /**
+     * 删除最后一项后立即回到空状态，避免停留在空白列表。
+     */
+    private fun showEmptyStateIfNeeded() {
+        if (::modAdapter.isInitialized && modAdapter.itemCount == 0) {
+            showModState(
+                R.string.workshop_mod_empty_title,
+                R.string.workshop_mod_empty_hint
+            )
+        }
     }
 
     override fun onResume() {
@@ -341,17 +472,9 @@ class ModFragment : BaseFragment<FragmentModBinding>() {
 
     override fun whenViewCreated(inflater: LayoutInflater, savedInstanceState: Bundle?) {
         viewBinding.modList.layoutManager = StableLinearLayoutManager(requireContext())
-        val divider = MaterialDividerItemDecoration(
-            requireContext(),
-            MaterialDividerItemDecoration.VERTICAL
-        )
-        viewBinding.modList.addItemDecoration(
-            divider
-        )
         viewBinding.swipeRefreshLayout.setOnRefreshListener {
             loadModList()
             viewBinding.swipeRefreshLayout.isRefreshing = false
         }
-        viewModel.loadMod()
     }
 }

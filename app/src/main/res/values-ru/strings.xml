@@ -971,4 +971,18 @@
     <string name="code_demo">Образцовый код</string>
     <string name="clipboard_cue">Подсказка к разделочной доске</string>
     <string name="clipboard_cue_tip">В системах андроида 13 и выше, когда приложение копирует содержимое на планшет, появляются подсказки.</string>
+
+    <!-- Mod management page -->
+    <string name="workshop_mod_empty_title">Модулей пока нет</string>
+    <string name="workshop_mod_empty_hint">Нажмите «+» в правом нижнем углу, чтобы создать или импортировать модуль.</string>
+    <string name="workshop_mod_error_title">Не удалось прочитать модули</string>
+    <string name="workshop_mod_error_missing_folder">Папка модулей не найдена. Нажмите «+» в правом нижнем углу, чтобы создать или импортировать модуль, либо проверьте расположение в настройках.</string>
+    <string name="workshop_mod_error_not_folder">Путь к модулям не является папкой. Проверьте настройки папки модулей.</string>
+    <string name="workshop_mod_error_load">При чтении модулей произошла ошибка. Повторите попытку позже.</string>
+    <string name="workshop_mod_permission_title">Требуется доступ к хранилищу</string>
+    <string name="workshop_mod_permission_hint">Разрешите доступ к хранилищу, чтобы читать модули на этом устройстве.</string>
+    <string name="workshop_mod_grant_permission">Разрешить доступ</string>
+    <string name="workshop_mod_retry">Повторить</string>
+    <string name="workshop_mod_updated_at">Обновлено %1$s</string>
+    <string name="workshop_mod_create_or_import">Создать или импортировать модуль</string>
 </resources>
