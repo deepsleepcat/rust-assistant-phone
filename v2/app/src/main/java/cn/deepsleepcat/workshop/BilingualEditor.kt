@@ -464,7 +464,7 @@ fun BilingualEditor(
                 Column {
                     Text(field.help)
                     Spacer(Modifier.height(8.dp))
-                    Text("示例：${field.key}=${field.example}")
+                    Text(if (field.key == "mod") "示例：[mod]" else "示例：${field.key}=${field.example}")
                 }
             },
             confirmButton = { TextButton(onClick = { helpField = null }) { Text("知道了") } },
