@@ -86,6 +86,7 @@ private enum class MainTab(val label: String, val icon: ImageVector) {
 fun WorkshopApp(viewModel: WorkshopViewModel) {
     val projects by viewModel.projects.collectAsStateWithLifecycle()
     val editor by viewModel.editor.collectAsStateWithLifecycle()
+    val browser by viewModel.browser.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -104,16 +105,26 @@ fun WorkshopApp(viewModel: WorkshopViewModel) {
         ActivityResultContracts.CreateDocument("application/octet-stream"),
     ) { uri -> if (uri != null) viewModel.exportTo(uri) }
 
-    val current = editor
+    // SAF 导入：用户选择的任意文件复制进当前目录。
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> if (uri != null) viewModel.importFromUri(uri) }
 
-    // 有未保存改动时先确认，避免误返回丢失内容。
-    BackHandler(enabled = current != null) {
-        if (current?.dirty == true) showDiscard = true else viewModel.closeEditor()
+    val current = editor
+    val opened = browser
+    val openedTitle = projects.firstOrNull { it.id == opened?.projectId }?.name ?: "项目"
+
+    // 返回顺序：编辑器（未保存先确认）→ 目录逐级返回 → 根目录关闭项目。
+    BackHandler(enabled = current != null || opened != null) {
+        when {
+            current != null -> if (current.dirty) showDiscard = true else viewModel.closeEditor()
+            else -> viewModel.browserBack()
+        }
     }
 
     Scaffold(
         topBar = {
-            if (current == null) {
+            if (current == null && opened == null) {
                 if (tab == MainTab.PROJECTS) {
                     TopAppBar(
                         title = { Text("铁锈工坊") },
@@ -136,7 +147,7 @@ fun WorkshopApp(viewModel: WorkshopViewModel) {
             }
         },
         bottomBar = {
-            if (current == null) {
+            if (current == null && opened == null) {
                 NavigationBar {
                     MainTab.values().forEach { item ->
                         NavigationBarItem(
@@ -151,7 +162,7 @@ fun WorkshopApp(viewModel: WorkshopViewModel) {
         },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            if (current == null && tab == MainTab.PROJECTS) {
+            if (current == null && opened == null && tab == MainTab.PROJECTS) {
                 FloatingActionButton(
                     onClick = { showCreate = true },
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -172,9 +183,25 @@ fun WorkshopApp(viewModel: WorkshopViewModel) {
                     },
                     onSave = viewModel::save,
                     onExport = {
-                        val name = current.title.take(48).replace('/', '_').replace('\\', '_')
+                        // mod-info.txt 用模组名作为文件名；单位配置等其他文件用项目名。
+                        val base = if (current.path == ModStore.MOD_INFO_NAME) current.title else openedTitle
+                        val name = base.take(48).replace('/', '_').replace('\\', '_')
                         exportLauncher.launch("$name.rwmod")
                     },
+                )
+                opened != null -> ProjectBrowser(
+                    state = opened,
+                    projectTitle = openedTitle,
+                    onOpen = viewModel::openEntry,
+                    onBack = { viewModel.browserBack() },
+                    onCreateFolder = viewModel::createFolder,
+                    onCreateFile = viewModel::createFile,
+                    onImport = { importLauncher.launch(arrayOf("*/*")) },
+                    onRename = viewModel::rename,
+                    onMove = viewModel::moveTo,
+                    onCopy = viewModel::copyTo,
+                    onDelete = viewModel::delete,
+                    onExport = { exportLauncher.launch("${openedTitle.take(48).replace('/', '_').replace('\\', '_')}.rwmod") },
                 )
                 tab == MainTab.PROJECTS -> ProjectListScreen(
                     projects = projects,
@@ -353,7 +380,10 @@ private fun ProjectRow(project: ModInfo, onClick: () -> Unit) {
 @Composable
 private fun FieldsScreen() {
     var query by rememberSaveable { mutableStateOf("") }
-    val results = remember(query) { ModFields.search(query) }
+    // 模组字段与单位字段合并展示，去掉重复键。
+    val results = remember(query) {
+        (ModFields.search(query) + UnitFields.search(query)).distinctBy { it.key }
+    }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         OutlinedTextField(

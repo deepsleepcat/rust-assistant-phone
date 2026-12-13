@@ -36,7 +36,7 @@ jobs:
         run: |
           apk=app/build/outputs/apk/debug/app-debug.apk
           tool="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
-          test "$("$tool" manifest application-id "$apk")" = cn.deepsleepcat.workshop.debug
+          test "$("$tool" manifest application-id "$apk")" = cn.deepsleepcat.workshop.alpha2
           test "$("$tool" manifest target-sdk "$apk")" = 36
           "$tool" manifest permissions "$apk" > permissions.txt
           if grep -E 'EXTERNAL_STORAGE|READ_MEDIA_|MANAGE_MEDIA' permissions.txt; then exit 1; fi
