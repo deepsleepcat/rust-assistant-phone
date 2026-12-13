@@ -48,7 +48,7 @@ class ProjectFilesTest {
         assertEquals("你好，世界 🌿", db.readFile(id, "assets/readme.txt"))
         val root = db.entries(id, "")
         assertEquals(
-            listOf("assets", "mod-info.txt", "a.txt"),
+            listOf("assets", "a.txt", "mod-info.txt"),
             root.map { it.path },
         )
         assertTrue(root[0].directory)
