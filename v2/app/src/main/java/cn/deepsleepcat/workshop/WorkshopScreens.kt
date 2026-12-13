@@ -3,30 +3,45 @@ package cn.deepsleepcat.workshop
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -44,15 +59,28 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.launch
 
-/** 应用根界面：项目列表与编辑器之间切换，并统一处理 Snackbar 反馈与返回拦截。 */
+/** 底部导航的三个入口：项目、资料、我的。每个入口都对应实际功能。 */
+private enum class MainTab(val label: String, val icon: ImageVector) {
+    PROJECTS("项目", Icons.Filled.Home),
+    FIELDS("资料", Icons.Filled.Info),
+    ME("我的", Icons.Filled.Person),
+}
+
+/**
+ * 应用根界面。编辑时由 [BilingualEditor] 接管整个内容区（它自带顶部栏与编辑操作），
+ * 外层负责系统返回拦截、未保存确认、Snackbar 反馈与 SAF 导出。
+ * 内容区通过 consumeWindowInsets(padding) 消费 Scaffold 的 insets，避免编辑器再次添加内边距。
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkshopApp(viewModel: WorkshopViewModel) {
@@ -61,8 +89,12 @@ fun WorkshopApp(viewModel: WorkshopViewModel) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
+    var tabName by rememberSaveable { mutableStateOf(MainTab.PROJECTS.name) }
+    val tab = MainTab.valueOf(tabName)
     var showCreate by rememberSaveable { mutableStateOf(false) }
     var showDiscard by rememberSaveable { mutableStateOf(false) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { snackbar.showSnackbar(it) }
@@ -80,38 +112,84 @@ fun WorkshopApp(viewModel: WorkshopViewModel) {
     }
 
     Scaffold(
+        topBar = {
+            if (current == null) {
+                if (tab == MainTab.PROJECTS) {
+                    TopAppBar(
+                        title = { Text("铁锈工坊") },
+                        actions = {
+                            IconButton(onClick = {
+                                if (searchOpen) {
+                                    searchOpen = false
+                                    searchQuery = ""
+                                } else {
+                                    searchOpen = true
+                                }
+                            }) {
+                                Icon(Icons.Filled.Search, contentDescription = "搜索项目")
+                            }
+                        },
+                    )
+                } else {
+                    TopAppBar(title = { Text(tab.label) })
+                }
+            }
+        },
+        bottomBar = {
+            if (current == null) {
+                NavigationBar {
+                    MainTab.values().forEach { item ->
+                        NavigationBarItem(
+                            selected = tab == item,
+                            onClick = { tabName = item.name },
+                            icon = { Icon(item.icon, contentDescription = null) },
+                            label = { Text(item.label) },
+                        )
+                    }
+                }
+            }
+        },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            if (current == null && projects.isNotEmpty()) {
-                ExtendedFloatingActionButton(
+            if (current == null && tab == MainTab.PROJECTS) {
+                FloatingActionButton(
                     onClick = { showCreate = true },
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text("新建项目") },
-                )
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = "新建项目")
+                }
             }
         },
     ) { padding ->
-        if (current == null) {
-            ProjectListScreen(
-                projects = projects,
-                onOpen = { viewModel.openProject(it) },
-                onCreate = { showCreate = true },
-                modifier = Modifier.padding(padding),
-            )
-        } else {
-            EditorScreen(
-                state = current,
-                onTextChange = viewModel::updateText,
-                onBack = {
-                    if (current.dirty) showDiscard = true else viewModel.closeEditor()
-                },
-                onSave = viewModel::save,
-                onExport = {
-                    val name = current.title.take(48).replace('/', '_').replace('\\', '_')
-                    exportLauncher.launch("$name.rwmod")
-                },
-                modifier = Modifier.padding(padding),
-            )
+        Box(modifier = Modifier.fillMaxSize().consumeWindowInsets(padding).padding(padding)) {
+            when {
+                current != null -> BilingualEditor(
+                    editor = current,
+                    onTextChange = viewModel::updateText,
+                    onBack = {
+                        if (current.dirty) showDiscard = true else viewModel.closeEditor()
+                    },
+                    onSave = viewModel::save,
+                    onExport = {
+                        val name = current.title.take(48).replace('/', '_').replace('\\', '_')
+                        exportLauncher.launch("$name.rwmod")
+                    },
+                )
+                tab == MainTab.PROJECTS -> ProjectListScreen(
+                    projects = projects,
+                    searchOpen = searchOpen,
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    onCloseSearch = {
+                        searchOpen = false
+                        searchQuery = ""
+                    },
+                    onOpen = { viewModel.openProject(it) },
+                )
+                tab == MainTab.FIELDS -> FieldsScreen()
+                else -> MeScreen(projectCount = projects.size)
+            }
         }
     }
 
@@ -151,106 +229,216 @@ fun WorkshopApp(viewModel: WorkshopViewModel) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** 项目列表：点击右上角搜索图标后才显示搜索框；列表无卡片背景，整行可点。 */
 @Composable
 private fun ProjectListScreen(
     projects: List<ModInfo>,
+    searchOpen: Boolean,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onCloseSearch: () -> Unit,
     onOpen: (String) -> Unit,
-    onCreate: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
-        CenterAlignedTopAppBar(title = { Text("铁锈工坊 2.0") })
-        if (projects.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(32.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+    if (projects.isEmpty()) {
+        Box(
+            modifier = Modifier.fillMaxSize().padding(32.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("还没有模组项目", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "新建一个项目，在 mod-info.txt 中填写模组名称和说明。",
+                    "点击右下角 + 新建一个项目。",
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(16.dp))
-                Button(onClick = onCreate) { Text("新建项目") }
             }
+        }
+        return
+    }
+
+    val keyword = query.trim()
+    val visible = if (keyword.isEmpty()) projects else projects.filter {
+        it.name.contains(keyword, ignoreCase = true)
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        if (searchOpen) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                singleLine = true,
+                placeholder = { Text("按名称搜索") },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                trailingIcon = {
+                    IconButton(onClick = onCloseSearch) {
+                        Icon(Icons.Filled.Close, contentDescription = "关闭搜索")
+                    }
+                },
+            )
+        }
+        Text(
+            "最近项目",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+        )
+        if (visible.isEmpty()) {
+            Text(
+                "没有匹配的项目",
+                modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 96.dp),
             ) {
-                items(projects, key = { it.id }) { project ->
-                    ProjectCard(project = project, onClick = { onOpen(project.id) })
+                items(visible, key = { it.id }) { project ->
+                    ProjectRow(project = project, onClick = { onOpen(project.id) })
                 }
             }
         }
     }
 }
 
+/** 单行项目：左侧小圆角灰方块图标，右侧名称与「模组 · 修改时间」两行。 */
 @Composable
-private fun ProjectCard(project: ModInfo, onClick: () -> Unit) {
+private fun ProjectRow(project: ModInfo, onClick: () -> Unit) {
     val formatter = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(project.name, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(4.dp))
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Filled.Create,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                "修改于 ${formatter.format(Date(project.modified))}",
+                project.name,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "模组 · ${formatter.format(Date(project.modified))}",
                 style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** 资料页：搜索 mod 字段说明，数据来自 [ModFields.search]。 */
 @Composable
-private fun EditorScreen(
-    state: EditorState,
-    onTextChange: (String) -> Unit,
-    onBack: () -> Unit,
-    onSave: () -> Unit,
-    onExport: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(state.title, maxLines = 1) },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = "返回")
-                }
-            },
-            actions = {
-                TextButton(onClick = onExport) { Text("导出") }
-                TextButton(onClick = onSave, enabled = state.dirty) { Text("保存") }
-            },
-        )
-        Text(
-            "格式：[mod] 段下的 title= 与 description=",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+private fun FieldsScreen() {
+    var query by rememberSaveable { mutableStateOf("") }
+    val results = remember(query) { ModFields.search(query) }
+
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         OutlinedTextField(
-            value = state.text,
-            onValueChange = onTextChange,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 16.dp)
-                .imePadding(),
-            textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-            label = { Text("mod-info.txt") },
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            singleLine = true,
+            placeholder = { Text("搜索字段名或说明") },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
         )
+        if (results.isEmpty()) {
+            Text(
+                "没有匹配的字段",
+                modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(results, key = { it.key }) { field ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(field.label, style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                field.key,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(field.help, style = MaterialTheme.typography.bodyMedium)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "示例：${field.example}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 我的：存储说明、版本号与项目数量。内容可滚动。 */
+@Composable
+private fun MeScreen(projectCount: Int) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        InfoCard(title = "项目数", body = "$projectCount 个")
+        InfoCard(title = "版本", body = BuildConfig.VERSION_NAME)
+        InfoCard(
+            title = "存储说明",
+            body = "项目保存在应用内部目录，仅存于本机。卸载应用会删除全部项目，请先通过「导出」保存 .rwmod 文件。",
+        )
+    }
+}
+
+@Composable
+private fun InfoCard(title: String, body: String) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

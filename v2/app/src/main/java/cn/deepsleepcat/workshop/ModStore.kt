@@ -161,20 +161,7 @@ class ModStore(private val rootDir: File) {
         fun buildTemplate(title: String): String = "[mod]\ntitle=$title\ndescription=\n"
 
         /** 读取 [mod] 段的 title，缺失或为空时返回默认名称。 */
-        fun parseTitle(text: String): String {
-            var inModSection = false
-            for (rawLine in text.lineSequence()) {
-                val line = rawLine.trim()
-                if (line.startsWith("[") && line.endsWith("]")) {
-                    inModSection = line == "[mod]"
-                    continue
-                }
-                if (inModSection && line.startsWith("title=")) {
-                    val value = line.removePrefix("title=").trim()
-                    if (value.isNotEmpty()) return value
-                }
-            }
-            return DEFAULT_TITLE
-        }
+        fun parseTitle(text: String): String =
+            ModFields.value(text, "title").trim().ifBlank { DEFAULT_TITLE }
     }
 }
