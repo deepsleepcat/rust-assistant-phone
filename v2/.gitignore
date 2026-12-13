@@ -1,0 +1,31 @@
+# Gradle / 构建产物
+.gradle/
+build/
+**/build/
+local.properties
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Kotlin
+.kotlin/
+
+# 原生构建
+.externalNativeBuild/
+.cxx/
+
+# 测试与截图
+captures/
+*.apk
+*.aab
+
+# 本地配置
+*.jks
+*.keystore
+*.log
+.DS_Store
+
+# Gradle wrapper 的 jar 必须入库，否则克隆后无法构建
+!gradle/wrapper/gradle-wrapper.jar

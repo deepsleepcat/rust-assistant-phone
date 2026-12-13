@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 窗口底色仅用于启动前的占位，界面颜色由 Compose 的 Material3 主题控制。 -->
+    <style name="Theme.Workshop" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
